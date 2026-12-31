@@ -4496,7 +4496,7 @@ if(!held&&mode!=='build'&&!b&&!counterAt(x,y))b=[...s.items].reverse().find(o=>{
 if(!mode&&$('dock').classList.contains('modern16')){const target=objectAt(e);if(target)return lift19(target)}if(!editing10()&&!mode&&s.spill&&s.spill.x===x&&s.spill.y===y){s.clean15=1;delete s.spill;drop50(...pos(x,y),20,2);persist();draw();return note('Floor cleaned • +20 coins and +2 XP')}if(!mode&&area58(x,y)&&counterAt(x,y))return book();if(mode==='build'||held){
 if(mode==='build'&&!held&&unpack<0&&!permit54(sku55(+$('shop').value)))return;if(!placeable(x,y))return note(placement19(x,y))
 let i=+$('shop').value
-if(unpack>=0){s.items.push({...s.bag.splice(unpack,1)[0],x,y});join16(s.items.at(-1));reroute()}else if(held){Object.assign(held,{x,y});join16(held);reroute()}
+if(unpack>=0){s.items.push({...s.bag.splice(unpack,1)[0],x,y});join16(s.items.at(-1));reroute();window.dispatchEvent(new CustomEvent('inventoryPlaced',{detail:s.items.at(-1)}))}else if(held){Object.assign(held,{x,y});join16(held);reroute()}
 else if((rare58(editions55.get(sku55(i))?.tab,sku55(i))?s.cash:s.money)>=cost(sku55(i))){if(!spendAt10(x,y,i))return;s.items.push({x,y,i,q:0,style55:sku55(i)===i?0:chosen55,paid54:true});join16(s.items.at(-1));reroute()}else return note(rare58(11,chosen55)?'Need more cash':'Need more coins')
 tool('')
 }else if(!b)return
@@ -6654,13 +6654,13 @@ scene.addEventListener('pointerdown',e=>{
  const door90=doorHit90(e),b=door90?'door':objectAt(e)
  if(!b&&mode)return;if(b)drag={b,door90,x:e.clientX,y:e.clientY}
  else pan={x:e.clientX,y:e.clientY,start:{...camera}}
- if(shelf36(b)&&!held){
+ if((shelf36(b)||e.pointerType==='touch'&&s.items.includes(b)&&!mode)&&!held){
    const token=drag
    token.point=e;token.wait44=!mode&&!editing10()
    hovered36=b
    press36=setTimeout(()=>{
-     if(drag!==token||drag.moved||drag.cancel44||held||!s.items.includes(b)||hovered36!==b||visible36(token.point)!==b||arrow36(token.point)||$('panel').open)return
-     drag.long36=true;lift19(b)
+     if(drag!==token||drag.moved||drag.cancel44||held||!s.items.includes(b)||shelf36(b)&&hovered36!==b||(shelf36(b)?visible36(token.point):objectAt(token.point))!==b||arrow36(token.point)||$('panel').open)return
+     drag.long36=true;lift19(b);window.dispatchEvent(new Event('furnitureLift'))
    },460)
  }
  scene.setPointerCapture?.(e.pointerId)
@@ -6679,7 +6679,7 @@ scene.addEventListener('pointermove',e=>{
  }
  if(drag?.point&&!drag.moved&&!drag.long36){
    drag.point=e
-   if(drag.wait44&&(drag.cancel44||visible36(e)!==drag.b||arrow36(e)||Math.hypot(drag.x-e.clientX,drag.y-e.clientY)>6)){
+   if(drag.wait44&&(drag.cancel44||(shelf36(drag.b)?visible36(e):objectAt(e))!==drag.b||arrow36(e)||Math.hypot(drag.x-e.clientX,drag.y-e.clientY)>6)){
      clearTimeout(press36);drag.cancel44=true;return
    }
  }
@@ -6728,7 +6728,7 @@ function guide(){
  panel('Your first day','<section>Place stocked displays from Inventory, then open your shop. Refill from storage at 30% stock. Check the arrival time on each offer before ordering. Click the register to open the shop journal. Click the van when it parks to unload all ready shipments. Shoppers pay at the counter.</section><section>Drag furniture, the checkout or door to reposition them. Drag empty ground to pan. Right-click furniture to store it. Green tiles keep aisles open. Escape cancels a tool.</section><section>Choose a shopper to boost their budget. Catch a masked thief before they reach a shelf. Use the parcel desk to earn stamps.</section><section>Export a save before changing browsers. All progress stays on this device.</section>')
 }
 function fit(){
- if(scene.clientWidth && typeof devicePixelRatio==='number'){
+ if(!lensTimer && scene.clientWidth && typeof devicePixelRatio==='number'){
  const scale=Math.min(3,Math.max(2,Math.ceil(devicePixelRatio*scene.clientWidth*Math.max(1,magnification)/1200)))
  if(scene.width!==1200*scale){
  scene.width=1200*scale;scene.height=650*scale;g.setTransform(scale,0,0,scale,0,0);draw()
@@ -6787,13 +6787,22 @@ function pickProduct(i){if(!permit54(i))return;
  $('shop').value=String(i);$('panel').close();tool('build');note('Choose a green tile for '+goods[i]+' • '+cost(i)+' coins')
 }
 let magnification=1
-let backdropKey=''
+let backdropKey='',paintedScale=0,lensTimer=0,lensShiftY=0
 function margins(){
  const w=scene.clientWidth,h=scene.clientHeight,pad=$('marginArt')
  if(!w||!h||!document.documentElement)return
- const scale=street38.scale48||1;const stamp=[w,h,s.n,s.style,s.wall,JSON.stringify(gates87()),JSON.stringify(s.outside87),JSON.stringify(s.streetDecor87),scale,devicePixelRatio,marketArt.homes79?.naturalWidth,marketArt.facades78?.naturalWidth,marketArt.street75?.naturalWidth,marketArt.bazaar75?.naturalWidth,marketArt.homes75?.naturalWidth].join('/')
+ const scale=street38.scale48||1
+ // Reuse the background only while its scaled bounds still cover the viewport.
+ if(lensTimer && paintedScale && backdropKey){
+  const ratio=scale/paintedScale
+
+  if(w*ratio>=w/2+Math.abs(camera.x) && h*1.5*ratio>=h/2+Math.abs(lensShiftY))return
+ }
+ const stamp=[w,h,s.n,s.style,s.wall,JSON.stringify(gates87()),JSON.stringify(s.outside87),JSON.stringify(s.streetDecor87),scale,devicePixelRatio,marketArt.homes79?.naturalWidth,marketArt.facades78?.naturalWidth,marketArt.street75?.naturalWidth,marketArt.bazaar75?.naturalWidth,marketArt.homes75?.naturalWidth].join('/')
  if(stamp===backdropKey)return
  backdropKey=stamp
+ paintedScale=scale
+ pad.style.transform=pad.style.transform.split(' scale(')[0]
  const density76=Math.max(1,Math.min(1.55,Math.sqrt(15500000/(w*h*6)),devicePixelRatio*1.45))
  pad.width=Math.round(w*2*density76);pad.height=Math.round(h*3*density76);pad.style.height="300%";pad.style.top="-100%"
  const old=g,k=Math.min(w/1200,h/650)
@@ -6857,7 +6866,11 @@ $('world').style.touchAction='none'
   const [a,b]=points.values()
   return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
  }
+ function clearTouchHover(){
+  hovered36=null;lastTip=null;hover=null;scene.removeAttribute('title')
+ }
  function cancelDrag(){
+  clearTouchHover()
   clearTimeout(press36)
   if(drag?.moved){held=null;tool('')}
   drag=pan=roadDrag70=null
@@ -6896,6 +6909,7 @@ $('world').style.touchAction='none'
    }
   }
   if(e.type==='pointerup'||e.type==='pointercancel'){
+   requestAnimationFrame(clearTouchHover)
    points.delete(id)
    if(pinching&&points.size>=2)anchor=sample()
    if(pinching&&!points.size){pinching=false;blockUntil=performance.now()+350}
@@ -6948,7 +6962,12 @@ function applyLens(){
  const k=Math.min(width/1200,height/650)
  const base=.89*Math.min(.94,Math.max(.75,(height-(height<590?148:242))/(k*(s.n*size()+105))||1))
  const offset=height<590?-8:Math.min(95,Math.max(27,height/2-167-(s.n*size()-180)*k*base))
- const previousScale75=street38.scale48;street38.scale48=base*magnification;if(previousScale75!==street38.scale48&&document.documentElement)requestAnimationFrame(fit);camera.x=Math.max(-width*.49,Math.min(width*.49,camera.x));camera.y=Math.max(-Math.min(height*.8,offset+220*k*base*magnification),Math.min(height*.96-offset,845*k*base*magnification-offset-Math.abs(camera.x)*.32,camera.y));$('marginArt').style.transform='translate('+camera.x+'px,'+(camera.y+offset)+'px)';margins();scene.style.transform='translate('+camera.x+'px,'+(camera.y+offset)+'px) scale('+(base*magnification)+')';if(street38.layer)street38.layer.style.transform=scene.style.transform
+ const previousScale75=street38.scale48;street38.scale48=base*magnification;if(previousScale75!==street38.scale48 && paintedScale && document.documentElement){
+  clearTimeout(lensTimer)
+  lensTimer=setTimeout(()=>{lensTimer=0;fit()},160)
+ }
+ lensShiftY=camera.y+offset
+ camera.x=Math.max(-width*.49,Math.min(width*.49,camera.x));camera.y=Math.max(-Math.min(height*.8,offset+220*k*base*magnification),Math.min(height*.96-offset,845*k*base*magnification-offset-Math.abs(camera.x)*.32,camera.y));$('marginArt').style.transform='translate('+camera.x+'px,'+(camera.y+offset)+'px)'+(lensTimer&&paintedScale?' scale('+street38.scale48/paintedScale+')':'');margins();scene.style.transform='translate('+camera.x+'px,'+(camera.y+offset)+'px) scale('+(base*magnification)+')';if(street38.layer)street38.layer.style.transform=scene.style.transform
 }
 function zoomShop(delta){if(!delta)camera={x:0,y:0};
  magnification=delta?Math.min(Math.max(2.25,s.n/8),Math.max(.65,magnification+delta*Math.max(1,magnification))):1
@@ -9873,6 +9892,7 @@ if(document.documentElement){assets105();initPhone93();start98();privacy97()}
  if(!window.navigator?.maxTouchPoints || !window.matchMedia?.('(pointer:coarse)').matches)return
  const css=document.createElement('style')
  css.textContent=`
+ body #msg{display:none!important}
  body #viewKey{position:fixed;top:5px;left:6px;width:44px;height:35px;min-width:0;padding:0;display:grid;place-items:center;background:#fff9ef;color:#243e59;border:1px solid #d7b583;border-radius:16px;z-index:1200;box-shadow:0 2px 4px #25334a45}
  body #viewKey svg{width:24px;height:24px}
  body #open75{top:78px!important;left:6px!important}
@@ -9928,7 +9948,7 @@ if(document.documentElement){assets105();initPhone93();start98();privacy97()}
   box.style.top=Math.max(5,Math.min(innerHeight-box.offsetHeight-6,y-box.offsetHeight/2))+'px'
  }
  function step(){
-  if(!index&&!$('opening47')?.offsetWidth)index++
+  if(!index&&(s.items.length||!$('opening47')?.offsetWidth))index++
   const [id,title,tip]=steps[index]
   finger.className=id?'':'spread'
   finger.textContent=id?'👆':'👆 👆'
@@ -9947,13 +9967,126 @@ if(document.documentElement){assets105();initPhone93();start98();privacy97()}
  }
  let seen=false
  try{seen=localStorage.getItem(flag)==='done'}catch{}
- function ready(){
+ function ready(){if(unpack>=0)return;
   if(document.querySelector('dialog[open]'))return
   document.removeEventListener('close',ready,true)
   tour()
  }
- if(!seen){document.addEventListener('close',ready,true);ready()}
+ if(!seen){document.addEventListener('practiceDone',ready,{once:true});document.addEventListener('close',ready,true);ready()}
  document.addEventListener('click',e=>{if(box&&!box.contains(e.target)&&e.target!==key)finish()},true)
+})()
+
+
+;(()=>{
+ if(!document.documentElement || !window.matchMedia)return
+ const mobile=window.matchMedia('(pointer:coarse)').matches
+ let host=document;try{if(window.name==='peachLandscape'&&parent!==window)host=parent.document}catch{}
+ const full=document.createElement('button')
+ const root=host.documentElement
+ const css=document.createElement('style')
+ css.textContent=`
+ #screenMode,#placeHelp button{background:#fff9ef!important;color:#203950!important;border:1px solid #dfbd91!important;box-shadow:0 2px 4px #13243f33;padding:4px 10px!important;min-height:34px;border-radius:14px}
+ body #screenMode{position:fixed;z-index:1201;right:8px;top:8px;height:36px;width:40px;display:grid;place-items:center;padding:0!important}
+ #screenMode svg{width:21px;height:21px}
+ body #lens:has(#screenMode){padding-right:42px}
+ body #placeHelp{position:fixed;z-index:1199;left:50%;transform:translateX(-50%);top:52px;max-width:calc(100vw - 205px);background:#203950;color:white;border-radius:17px;display:flex;align-items:center;gap:6px;padding:5px 7px 5px 12px;font:600 13px/1.2 system-ui;box-shadow:0 3px 10px #16273c44}
+ #placeHelp button{white-space:nowrap;font-size:12px}
+ #placeHelp[hidden],#placeHand[hidden]{display:none!important}
+ #placeHand{position:fixed;z-index:1198;pointer-events:none;width:28px;height:16px;transform:translate(-50%,-50%);border:2px solid white;border-radius:50%;box-shadow:0 0 0 3px #e69d2f,0 0 9px #693901}
+ #placeHand:after,body.teachPlacement #panel .stockgrid button[data-unpack]:first-child:after{content:'👆';position:absolute;top:5px;left:-4px;font:30px/1 system-ui;filter:drop-shadow(0 2px 2px #142a4388);animation:hintTap 1.2s infinite}
+ #placeHand.hold:after{animation:placeHold 1.6s infinite}
+ @keyframes placeHold{20%,80%{transform:translateY(-7px) scale(.87)}}
+ body.teachPlacement #panel .stockgrid button[data-unpack]:first-child{position:relative}
+ body.teachPlacement #panel .stockgrid button[data-unpack]:first-child:after{left:auto;right:5px;top:30%;pointer-events:none}
+ @media(pointer:fine){body #screenMode{position:static}body #lens{display:flex;align-items:center}body.teachPlacement #panel .stockgrid button[data-unpack]:first-child:after{display:none}}
+ @media(pointer:coarse){body #screenMode{top:auto;right:7px;bottom:5px;width:36px}body #world #launch93{bottom:47px!important}body #world #lens{top:94px!important}body #placeHelp{width:max-content}body:has(#placeHelp:not([hidden])) #opening47{visibility:hidden}}
+ @media(max-width:600px){body #placeHelp{max-width:95vw;top:85px;flex-wrap:wrap;justify-content:center}body #world #launch93{bottom:65px!important}}
+ `
+ document.head.append(css)
+ function sync(){
+  const on=host.fullscreenElement||host.webkitFullscreenElement
+  full.title=on?'Exit full screen':'Full screen'
+  full.setAttribute('aria-label',full.title)
+  full.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="'+(on?'M3 9h6V3M15 3v6h6M3 15h6v6M15 21v-6h6':'M3 9V3h6M15 3h6v6M3 15v6h6M15 21h6v-6')+'"/></svg>'
+ }
+ full.id='screenMode'
+ if(root.requestFullscreen||root.webkitRequestFullscreen){
+  ;(mobile?document.body:$('lens')).append(full)
+  sync()
+  for(const event of ['fullscreenchange','webkitfullscreenchange'])host.addEventListener(event,sync)
+  full.onclick=async()=>{
+   try{
+    if(host.fullscreenElement||host.webkitFullscreenElement)await (host.exitFullscreen||host.webkitExitFullscreen).call(host)
+    else await (root.requestFullscreen||root.webkitRequestFullscreen).call(root)
+   }catch{full.textContent='!';setTimeout(sync,1800)}
+  }
+ }
+ if(!mobile)return
+ const hint=document.createElement('div'),hand=document.createElement('div')
+ hint.id='placeHelp';hand.id='placeHand'
+ hint.hidden=hand.hidden=true
+ document.body.append(hint,hand)
+ let practice=null,last='',timer
+ const flag='peach.furniture.1'
+ let learned=false
+ try{learned=localStorage.getItem(flag)==='done'}catch{}
+ document.body.classList.toggle('teachPlacement',!learned)
+ function done(){
+  document.body.classList.remove('teachPlacement')
+  learned=true;practice=null;document.dispatchEvent(new Event('practiceDone'))
+  try{localStorage.setItem(flag,'done')}catch{}
+  update()
+ }
+ function point(x,y){
+  const r=scene.getBoundingClientRect(),k=Math.min(r.width/1200,r.height/650)
+  return [r.left+r.width/2+(x-600)*k,r.top+r.height/2+(y-325)*k]
+ }
+ function suggest(){
+  const n=Math.min(6,s.n)
+  for(let y=1;y<n;y++)for(let x=1;x<n;x++){
+   if(held&&held.x===x&&held.y===y||members17(x,y).length||!placeable(x,y))continue
+   const p=point(...pos(x,y))
+   if(document.elementFromPoint(...p)===scene)return p
+  }
+ }
+ function face(b){
+  const t=targets36.find(t=>t.b===b)
+  if(t)for(let v=120;v<180;v+=5)for(let u=128;u<170;u+=5){
+   const p=point(t.x+(u-128)*t.z,t.y+(v-176)*t.z)
+   const e={clientX:p[0],clientY:p[1]}
+   if(document.elementFromPoint(...p)===scene&&visible36(e)===b&&!arrow36(e))return p
+  }
+  return point(...hitAnchor16(b))
+ }
+ function update(){
+  clearTimeout(timer)
+  if(practice&&(!s.items.includes(practice.b)||practice.b.x!==practice.x||practice.b.y!==practice.y))return done()
+  const item=mode==='build'&&unpack>=0?s.bag[unpack]:null
+  const moving=mode==='move'&&held&&s.items.includes(held)
+  const state=document.querySelector('dialog[open]')?'':moving?'move':item?'place':practice&&!mode?'hold':''
+  if(!state){hint.hidden=hand.hidden=true;last='';return}
+  hint.hidden=false
+  if(last!==state){
+   last=state
+   hint.textContent=state==='hold'?'Hold this item for ½ second, then lift your finger.':state==='move'?'Tap another green tile to move it.':'Tap a green tile to place '+styleName55(item.style55||item.i)+'.'
+   const add=(label,action)=>{
+    const b=document.createElement('button');b.textContent=label;b.onclick=action;hint.append(b);return b
+   }
+   if(moving)add('Store in Inventory',()=>{if(held&&s.items.includes(held))packItem(held);update()}).disabled=!!held.due
+   add(state==='hold'?'Skip':'Cancel',()=>{if(state==='hold')done();else{rotateButton(null);tool('');update()}})
+  }
+  const p=state==='hold'?face(practice.b):suggest()
+  hand.hidden=!p
+  hand.className=state
+  if(p){hand.style.left=p[0]+'px';hand.style.top=p[1]+'px'}
+  timer=setTimeout(update,180)
+ }
+ window.addEventListener('inventoryPlaced',e=>{
+  const b=e.detail
+  if(!learned)practice={b,x:b.x,y:b.y}
+  requestAnimationFrame(update)
+ })
+ for(const event of ['click','pointerup','close','resize','furnitureLift'])window.addEventListener(event,()=>requestAnimationFrame(update),true)
 })()
 
 </script>
