@@ -1,4 +1,4 @@
-<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>Peach Street • Corner Shop</title>
+<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>Peach Street • Corner Shop</title><script>if(self===top && navigator.maxTouchPoints && matchMedia("(pointer:coarse) and (max-width: 1024px) and (orientation:portrait)").matches)location.replace("mobile.html")</script>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#e4f4e9;color:#193f44;font:bold 15px 'Segoe UI',sans-serif}header,footer,aside{display:flex;align-items:center;gap:10px;padding:12px 3%;flex-wrap:wrap;background:#fff9e7}header{background:#17494d;color:white;justify-content:space-between}strong{font:italic bold 26px Georgia;color:#ffd184}button,select{font:inherit;padding:9px 14px;border:0;background:#fff;color:#21474c;border-radius:12px;box-shadow:0 3px #bdcfc2;cursor:pointer}button:hover,.active{background:#ffce74}#door{background:#85dfac}canvas{width:100%;height:calc(100vh - 205px);min-height:390px;display:block;cursor:pointer}aside{background:#cce8dc;justify-content:center}footer{justify-content:center}#msg{text-align:center;padding:8px;background:#17494d;color:white}
 dialog{border:0;border-radius:22px;color:#17494d;background:#fff8e5;text-align:center;max-width:500px}dialog::backdrop{background:#10354399}dialog button{margin:6px}button:disabled{opacity:.55}canvas{object-fit:contain;background:#a9dbab;height:calc(100vh - 240px)}footer{gap:6px;font-size:13px}input{max-width:130px}#board{display:grid;grid-template-columns:repeat(3,70px);justify-content:center}h2{font: bold 25px Georgia}body{background:#e6f1dc;font:600 14px "Segoe UI",sans-serif}
@@ -6911,14 +6911,16 @@ $('world').style.touchAction='none'
  window.addEventListener('blur',()=>{if(points.size)cancelDrag();points.clear();pinching=false})
  const refresh=()=>requestAnimationFrame(()=>{fit();window.dispatchEvent(new Event('resize'))})
  window.screen?.orientation?.addEventListener?.('change',refresh)
- if(window.navigator?.maxTouchPoints&&document.documentElement.requestFullscreen&&screen.orientation?.lock){
+ const framed=window.parent!==window && window.name==="peachLandscape"
+ if(framed || window.navigator?.maxTouchPoints&&document.documentElement.requestFullscreen&&screen.orientation?.lock){
   const rotate=document.createElement('button')
   rotate.textContent='↻'
-  rotate.title='Rotate game in fullscreen'
+  rotate.title=framed?'Toggle landscape view':'Rotate game in fullscreen'
   rotate.setAttribute('aria-label',rotate.title)
   rotate.style.cssText='font-size:21px;min-width:34px;padding:0 5px'
   $('lens').append(rotate)
   rotate.onclick=async()=>{
+   if(framed){window.parent.postMessage("rotate-peach","*");return}
    if(document.fullscreenElement&&rotate.dataset.locked){screen.orientation.unlock();delete rotate.dataset.locked;await document.exitFullscreen();return}
    const target=innerWidth>innerHeight?'portrait':'landscape'
    try{
@@ -9867,6 +9869,93 @@ function hub98(launch){
 }
 
 if(document.documentElement){assets105();initPhone93();start98();privacy97()}
+;(()=>{
+ if(!window.navigator?.maxTouchPoints || !window.matchMedia?.('(pointer:coarse)').matches)return
+ const css=document.createElement('style')
+ css.textContent=`
+ body #viewKey{position:fixed;top:5px;left:6px;width:44px;height:35px;min-width:0;padding:0;display:grid;place-items:center;background:#fff9ef;color:#243e59;border:1px solid #d7b583;border-radius:16px;z-index:1200;box-shadow:0 2px 4px #25334a45}
+ body #viewKey svg{width:24px;height:24px}
+ body #open75{top:78px!important;left:6px!important}
+ body #marketClock{top:48px!important;left:6px!important}
+ body #shortcuts67{max-height:calc(100dvh - 128px)!important;bottom:8px!important;overflow:auto}
+ body.cleanView>header,body.cleanView #world :is(#launch93,#report,#lens,#missions,#newVisitor,#tips75),body.cleanView>:is(#msg,#dock,#shortcuts67,#marketClock,#open75,#opening47,aside){visibility:hidden!important;pointer-events:none!important}
+ body #touchHelp{position:fixed;z-index:1300;width:min(244px,75vw);border:1px solid #ecc890;background:#fffaf1;color:#203950;box-shadow:0 5px 20px #10244040;border-radius:18px;padding:10px 13px;font:600 14px/1.3 system-ui;box-sizing:border-box}
+ #touchHelp strong{display:block;font-size:16px;margin-bottom:3px}
+ #touchHelp nav{display:flex;gap:6px;align-items:center;margin-top:8px}
+ body #touchHelp button{padding:4px 14px;min-height:34px;font-size:14px;color:#442807;background:#ffcc82;border:0;border-radius:12px}
+ body #touchHelp button:first-child{background:transparent;color:#475a73;margin-right:auto}
+ #touchFinger{position:fixed;z-index:1301;font:32px/1 system-ui;pointer-events:none;filter:drop-shadow(0 2px 3px #13243f80);animation:hintTap 1.2s ease-in-out infinite}
+ #touchFinger.spread{animation:hintSpread 1.6s ease-in-out infinite;white-space:pre}
+ @keyframes hintTap{50%{transform:translateY(-9px)}}
+ @keyframes hintSpread{0%,100%{letter-spacing:0}50%{letter-spacing:54px;transform:translateX(-27px)}}
+ @media(prefers-reduced-motion:reduce){#touchFinger,#touchFinger.spread{animation:none}}
+ @media(max-width:680px){body #launch93{bottom:59px!important;right:5px!important}body #shortcuts67{bottom:59px!important;max-height:calc(100dvh - 180px)!important}body header{left:55px!important;right:3px!important;width:calc(100% - 58px)!important;transform:none!important}}
+ `
+ document.head.append(css)
+ const key=document.createElement('button')
+ key.id='viewKey'
+ document.body.append(key)
+ function view(hidden){
+  document.body.classList.toggle('cleanView',hidden)
+  key.title=hidden?'Show controls':'Hide controls'
+  key.setAttribute('aria-label',key.title)
+  key.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12Q12 -4 22 12Q12 28 2 12Z"/><circle cx="12" cy="12" r="3"/>'+(hidden?'<path d="M3 3L21 21"/>':'')+'</svg>'
+ }
+ view(false)
+ const steps=[
+  ['#opening47','Stock your shop','Tap Inventory, choose a display, then tap a green floor tile.'],
+  ['','Move & zoom','Drag empty ground with one finger. Spread two fingers to zoom in or pinch to zoom out.'],
+  ['#lens','Reset the view','Tap the zoom percentage to centre your shop again.'],
+  ['#viewKey','More room to play','Tap the eye to hide the controls. Tap it again to bring them back.']
+ ]
+ const flag='peach.touchTour.1'
+ let index=0,box,finger
+ function finish(){
+  box?.remove();finger?.remove();box=finger=null
+  window.removeEventListener('resize',position)
+  try{localStorage.setItem(flag,'done')}catch{}
+ }
+ key.onclick=()=>{if(box)finish();view(!document.body.classList.contains('cleanView'))}
+ function position(){
+  if(!box)return
+  const target=steps[index][0]&&document.querySelector(steps[index][0])
+  const rect=target?.getBoundingClientRect?.()
+  const x=rect?rect.left+rect.width/2:innerWidth/2,y=rect?rect.top+rect.height/2:innerHeight*.62
+  finger.style.left=Math.max(4,Math.min(innerWidth-42,x-(rect?17:40)))+'px'
+  finger.style.top=Math.min(innerHeight-38,y+3)+'px'
+  box.style.left=Math.max(6,Math.min(innerWidth-box.offsetWidth-6,(x>innerWidth/2?x-55-box.offsetWidth:x+55)))+'px'
+  if(index===0){box.style.left=(innerWidth-box.offsetWidth)/2+'px';box.style.top=Math.max(5,y-box.offsetHeight-28)+'px';return}
+  box.style.top=Math.max(5,Math.min(innerHeight-box.offsetHeight-6,y-box.offsetHeight/2))+'px'
+ }
+ function step(){
+  if(!index&&!$('opening47')?.offsetWidth)index++
+  const [id,title,tip]=steps[index]
+  finger.className=id?'':'spread'
+  finger.textContent=id?'👆':'👆 👆'
+  box.innerHTML='<strong>'+title+'</strong>'+tip+'<nav><button>Skip</button><button>'+(index===steps.length-1?'Got it':'Next')+'</button></nav>'
+  box.querySelector('button').onclick=finish
+  box.querySelector('button:last-child').onclick=()=>index===steps.length-1?finish():(index++,step())
+  position()
+ }
+ function tour(){
+  if(box||document.querySelector('dialog[open]'))return
+  view(false)
+  box=document.createElement('section');box.id='touchHelp'
+  finger=document.createElement('span');finger.id='touchFinger';finger.setAttribute('aria-hidden','true')
+  document.body.append(box,finger)
+  index=0;step();window.addEventListener('resize',position)
+ }
+ let seen=false
+ try{seen=localStorage.getItem(flag)==='done'}catch{}
+ function ready(){
+  if(document.querySelector('dialog[open]'))return
+  document.removeEventListener('close',ready,true)
+  tour()
+ }
+ if(!seen){document.addEventListener('close',ready,true);ready()}
+ document.addEventListener('click',e=>{if(box&&!box.contains(e.target)&&e.target!==key)finish()},true)
+})()
+
 </script>
 
 
