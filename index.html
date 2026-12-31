@@ -1,4 +1,4 @@
-<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width"><title>Peach Street • Corner Shop</title>
+<!doctype html><meta charset=utf-8><meta name="viewport" content="width=device-width, initial-scale=1"><title>Peach Street • Corner Shop</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#e4f4e9;color:#193f44;font:bold 15px 'Segoe UI',sans-serif}header,footer,aside{display:flex;align-items:center;gap:10px;padding:12px 3%;flex-wrap:wrap;background:#fff9e7}header{background:#17494d;color:white;justify-content:space-between}strong{font:italic bold 26px Georgia;color:#ffd184}button,select{font:inherit;padding:9px 14px;border:0;background:#fff;color:#21474c;border-radius:12px;box-shadow:0 3px #bdcfc2;cursor:pointer}button:hover,.active{background:#ffce74}#door{background:#85dfac}canvas{width:100%;height:calc(100vh - 205px);min-height:390px;display:block;cursor:pointer}aside{background:#cce8dc;justify-content:center}footer{justify-content:center}#msg{text-align:center;padding:8px;background:#17494d;color:white}
 dialog{border:0;border-radius:22px;color:#17494d;background:#fff8e5;text-align:center;max-width:500px}dialog::backdrop{background:#10354399}dialog button{margin:6px}button:disabled{opacity:.55}canvas{object-fit:contain;background:#a9dbab;height:calc(100vh - 240px)}footer{gap:6px;font-size:13px}input{max-width:130px}#board{display:grid;grid-template-columns:repeat(3,70px);justify-content:center}h2{font: bold 25px Georgia}body{background:#e6f1dc;font:600 14px "Segoe UI",sans-serif}
@@ -6849,6 +6849,89 @@ function roadEnd70(e){
  if(p.spot&&e.type==='pointerup'&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<6)return placeOutside87(p.spot);if(p.shipment&&e.type==='pointerup'&&Math.hypot(e.clientX-p.x,e.clientY-p.y)<6)freight12()
 }
 $('world').style.touchAction='none'
+'use strict'
+;(()=>{
+ const world=$('world'), points=new Map()
+ let pinching=false,anchor,blockUntil=0
+ function sample(){
+  const [a,b]=points.values()
+  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))}
+ }
+ function cancelDrag(){
+  clearTimeout(press36)
+  if(drag?.moved){held=null;tool('')}
+  drag=pan=roadDrag70=null
+  hideOutside88()
+  world.style.cursor=scene.style.cursor='grab'
+ }
+ function touch(e){
+  if(e.pointerType!=='touch')return
+  const id=e.pointerId
+  if(e.type==='pointerdown'){
+   if(!['world','marginArt','c'].includes(e.target.id))return
+   points.set(id,{x:e.clientX,y:e.clientY})
+   if(points.size===2){
+    pinching=true
+    cancelDrag()
+    for(const key of points.keys())if(world.isConnected)world.setPointerCapture(key)
+    anchor=sample()
+   }
+  }else if(!points.has(id))return
+  if(pinching){
+   e.stopImmediatePropagation()
+   if(e.cancelable)e.preventDefault()
+   if(e.type==='pointermove'){
+    points.set(id,{x:e.clientX,y:e.clientY})
+    if(points.size>=2){
+     const next=sample(), r=scene.getBoundingClientRect()
+     const z=Math.min(Math.max(2.25,s.n/8),Math.max(.65,magnification*next.d/anchor.d))
+     const ratio=z/magnification
+     camera.x+=next.x-anchor.x+(1-ratio)*(anchor.x-r.left-r.width/2)
+     camera.y+=next.y-anchor.y+(1-ratio)*(anchor.y-r.top-r.height/2)
+     magnification=z
+     applyLens()
+     $('normal').textContent=Math.round(z*100)+'%'
+     anchor=next
+    }
+   }
+  }
+  if(e.type==='pointerup'||e.type==='pointercancel'){
+   points.delete(id)
+   if(pinching&&points.size>=2)anchor=sample()
+   if(pinching&&!points.size){pinching=false;blockUntil=performance.now()+350}
+  }
+ }
+ for(const name of ['pointerdown','pointermove','pointerup','pointercancel'])
+  window.addEventListener(name,touch,{capture:true,passive:false})
+ window.addEventListener('click',e=>{
+  if((pinching||performance.now()<blockUntil)&&['c','world','marginArt'].includes(e.target.id)){
+   e.preventDefault();e.stopImmediatePropagation()
+  }
+ },true)
+ window.addEventListener('blur',()=>{if(points.size)cancelDrag();points.clear();pinching=false})
+ const refresh=()=>requestAnimationFrame(()=>{fit();window.dispatchEvent(new Event('resize'))})
+ window.screen?.orientation?.addEventListener?.('change',refresh)
+ if(window.navigator?.maxTouchPoints&&document.documentElement.requestFullscreen&&screen.orientation?.lock){
+  const rotate=document.createElement('button')
+  rotate.textContent='↻'
+  rotate.title='Rotate game in fullscreen'
+  rotate.setAttribute('aria-label',rotate.title)
+  rotate.style.cssText='font-size:21px;min-width:34px;padding:0 5px'
+  $('lens').append(rotate)
+  rotate.onclick=async()=>{
+   if(document.fullscreenElement&&rotate.dataset.locked){screen.orientation.unlock();delete rotate.dataset.locked;await document.exitFullscreen();return}
+   const target=innerWidth>innerHeight?'portrait':'landscape'
+   try{
+    if(!document.fullscreenElement)await document.documentElement.requestFullscreen()
+    await screen.orientation.lock(target)
+    rotate.dataset.locked='1'
+   }catch{
+    $('msg').textContent='Enable auto-rotate and turn your phone'
+   }
+  }
+ }
+})()
+
 window.addEventListener('pointerdown',roadDown70,true)
 window.addEventListener('pointermove',roadMove70,true)
 for(const type of ['pointerup','pointercancel','lostpointercapture','blur'])window.addEventListener(type,roadEnd70,true)
